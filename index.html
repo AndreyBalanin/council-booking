@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Доверенность без очереди — кейс «Консульство»</title>
+<style>
+:root{--ink:#14233b;--bg:#eef1f4;--card:#fff;--red:#a3243b;--ok:#1f7a5a;--mute:#66728a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;min-width:1100px}
+header{background:var(--ink);color:#fff;padding:14px 24px}h1{margin:0;font:600 22px Georgia,serif}
+main{display:grid;grid-template-columns:290px 1fr 320px;gap:14px;padding:14px}
+section{background:var(--card);border-radius:6px;padding:16px}h2{font:600 16px Georgia,serif;margin:0 0 10px}
+label{display:block;margin:0 0 14px}select,input[type=range]{width:100%;margin-top:5px}
+.route{border:1px solid #d5dae3;border-radius:6px;padding:9px 11px;margin-bottom:7px;cursor:pointer;width:100%;background:none;text-align:left;font:inherit;color:inherit}
+.route.sel{border:2px solid var(--ink)}.route.off{opacity:.45}
+.track{height:12px;background:#e5e9ef;position:relative;margin:6px 0 3px}
+.bar{position:absolute;top:0;bottom:0;background:var(--ok)}.late .bar{background:var(--red)}
+.dl{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+small{color:var(--mute)}button.act{background:var(--ink);color:#fff;border:0;border-radius:4px;padding:8px 12px;cursor:pointer}
+#verdict{padding:10px 12px;border-left:4px solid var(--red);background:#f8eef0;margin-bottom:10px}
+textarea{width:100%;height:120px;font:12px/1.4 system-ui;margin:6px 0}
+</style>
+</head>
+<body>
+<header><h1>Доверенность для ООО из Дубая: что делать, если запись через 3 месяца</h1></header>
+<main>
+<section>
+<h2>Ваша ситуация</h2>
+<label>Для чего нужна доверенность
+<select id="goal">
+<option value="simple">Представлять ООО: налоговая, суд, контрагенты</option>
+<option value="edo">Подписывать электронные документы</option>
+<option value="realty">Регистрация прав на недвижимость</option>
+<option value="notary">Сделка, требующая нотариуса</option>
+<option value="bank">Действия в банке</option>
+</select></label>
+<label><input type="checkbox" id="key"> У директора с собой действующая УКЭП (токен)</label>
+<label><input type="checkbox" id="fly" checked> Директор может слетать в Россию</label>
+<label>Документ нужен через <b id="dv"></b>
+<input type="range" id="days" min="1" max="90" value="14"></label>
+<small>Чёрная черта на графике — ваш дедлайн. Сроки — ориентировочная оценка, не гарантия.</small>
+</section>
+<section>
+<div id="verdict"></div>
+<div id="routes"></div>
+<small>Шкала: 0–90 дней. Нажмите на маршрут, чтобы увидеть шаги.</small>
+</section>
+<section>
+<h2 id="rt"></h2>
+<div id="steps"></div>
+<p id="prog"></p>
+<h2>Письмо в консульство</h2>
+<small>Отправьте на condubai@mid.ru, не дожидаясь результата других шагов.</small>
+<textarea id="mail"></textarea>
+<button class="act" id="copy">Скопировать письмо</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const docs='Паспорт, устав, решение или протокол о назначении, свежая выписка из ЕГРЮЛ';
+const R=[
+{id:'plain',n:'Простая доверенность без нотариуса',min:3,max:7,ok:s=>s.goal=='simple'||s.goal=='bank',
+ s:['Убедиться у получателя, что нотариальная форма не нужна (банк может иметь свои правила)','Составить доверенность на бланке ООО с датой выдачи','Директор подписывает лично','Отправить оригинал курьером в Россию']},
+{id:'ep',n:'Директор подписывает УКЭП, при необходимости выдаёт МЧД',min:1,max:2,ok:s=>s.key&&(s.goal=='edo'||s.goal=='simple'||s.goal=='realty'),
+ s:['Проверить срок действия сертификата и токен','Уточнить у получателя, примет ли электронный документ','Подписать самому или выдать представителю МЧД (у него нужна своя УКЭП)','Токен и PIN никому не передавать']},
+{id:'ru',n:'Слетать в Россию к нотариусу',min:2,max:5,ok:s=>s.fly,
+ s:['Заранее записаться к нотариусу и отправить ему проект','Взять: '+docs,'Купить билеты туда и обратно','Подписать и передать доверенность представителю']},
+{id:'ad',n:'Консульский отдел в Абу-Даби',min:5,max:45,ok:s=>true,
+ s:['Позвонить +971 2 672 17 97: примут ли жителя другого эмирата (округ отдела — только Абу-Даби)','Если да, подать заявку на abu-dhabi.kdmid.ru','Взять: '+docs]},
+{id:'du',n:'Дубай: лист ожидания и просьба о срочном приёме',min:7,max:90,ok:s=>true,
+ s:['Встать в лист ожидания на dubai.kdmid.ru/queue','Отправить письмо с обоснованием срочности','Позвонить +971 4 328 53 47','Следить за почтой: слот может освободиться после отмены','Подготовить: '+docs]},
+{id:'uae',n:'Нотариус ОАЭ, МИД ОАЭ и консульская легализация',min:15,max:90,ok:s=>true,
+ s:['Сначала узнать срок записи на легализацию: без консульства этот путь не обходится','Заверить доверенность у нотариуса в ОАЭ','Заверить в МИД ОАЭ (апостиль здесь не действует)','Легализовать в консульстве РФ и перевести на русский']}
+];
+let pick=null;const done={};
+function state(){return{goal:$('goal').value,key:$('key').checked,fly:$('fly').checked,d:+$('days').value}}
+function render(){
+ const s=state();$('dv').textContent=s.d+' дн.';
+ const list=R.map(r=>({...r,on:r.ok(s)})).sort((a,b)=>b.on-a.on||a.max-b.max);
+ const best=list.find(r=>r.on&&r.max<=s.d),first=best||list.find(r=>r.on);
+ if(!list.some(r=>r.id==pick&&r.on))pick=first.id;
+ $('verdict').innerHTML=best?'<b>Начните с этого: '+best.n+'.</b> Укладывается в срок по верхней оценке.':'<b>Гарантированно успеть не получается.</b> Запустите параллельно самые быстрые доступные варианты и попросите получателя перенести срок.';
+ $('routes').innerHTML=list.map(r=>`<button class="route ${r.id==pick?'sel':''} ${r.on?'':'off'} ${r.max>s.d?'late':''}" data-id="${r.id}" ${r.on?'':'disabled'}><b>${r.n}</b><div class="track"><div class="bar" style="left:${r.min/.9}%;width:${(r.max-r.min)/.9}%"></div><div class="dl" style="left:${s.d/.9}%"></div></div><small>${r.on?r.min+'–'+r.max+' дн.':'Не подходит при ваших условиях'}</small></button>`).join('');
+ const r=R.find(x=>x.id==pick);$('rt').textContent='Шаги';
+ $('steps').innerHTML=r.s.map((t,i)=>`<label><input type="checkbox" data-k="${r.id+i}" ${done[r.id+i]?'checked':''}> ${t}</label>`).join('');
+ progress();
+ $('mail').value=`Уважаемые сотрудники консульства!\n\nЯ, [ФИО], генеральный директор ООО «[название]» (ИНН [...]). Прошу по возможности назначить приём раньше для удостоверения доверенности: ${$('goal').selectedOptions[0].text}.\nДокумент нужен до [дата], иначе [последствия]. Подтверждающие документы прилагаю.\nЗаявка в листе ожидания: № [...].\n\n[ФИО, телефон]`;
+}
+function progress(){const b=[...$('steps').querySelectorAll('input')];$('prog').textContent='Сделано '+b.filter(x=>x.checked).length+' из '+b.length}
+['goal','key','fly','days'].forEach(i=>$(i).addEventListener('input',render));
+$('routes').onclick=e=>{const b=e.target.closest('.route');if(b&&!b.disabled){pick=b.dataset.id;render()}};
+$('steps').onchange=e=>{done[e.target.dataset.k]=e.target.checked;progress()};
+$('copy').onclick=()=>{$('mail').select();document.execCommand('copy');$('copy').textContent='Скопировано'};
+render();
+</script>
+</body>
+</html>
